@@ -17,6 +17,11 @@
 
   function enhance() {
     document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions);
+    const newOperation = document.querySelector('#operation-form');
+    if (newOperation && !newOperation.dataset.defaultAccountSet) {
+      newOperation.querySelector('select[name="accountId"]').value = 'tbank';
+      newOperation.dataset.defaultAccountSet = '1';
+    }
     const rows = [...document.querySelectorAll('#view .operation-row')];
     const ordered = state.transactions.slice().sort((a,b) => b.date.localeCompare(a.date));
     rows.forEach((row, index) => {
