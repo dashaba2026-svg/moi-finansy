@@ -11,8 +11,28 @@
     const selected = select.value;
     const categories = categoriesFor(type);
     const allowed = categories.includes(selected) ? categories : [...categories, selected].filter(Boolean);
-    select.innerHTML = allowed.map(category => `<option ${category === selected ? 'selected' : ''}>${category}</option>`).join('');
+    select.innerHTML = `${allowed.map(category => `<option ${category === selected ? 'selected' : ''}>${category}</option>`).join('')}<option value="__new_category__">＋ Новая категория</option>`;
     select.dataset.forType = type;
+  }
+
+  function renderCalendarAmounts() {
+    document.querySelectorAll('#view .calendar .day[data-day]').forEach(cell => {
+      const date = cell.dataset.day;
+      const transactions = txFor(date), plans = plansFor(date);
+      const actualExpense = sum(transactions, item => item.type === 'expense');
+      const actualIncome = sum(transactions, item => item.type === 'income');
+      const plannedExpense = sum(plans, item => item.type === 'expense');
+      const plannedIncome = sum(plans, item => item.type === 'income');
+      const expense = actualExpense || plannedExpense;
+      const income = actualIncome || plannedIncome;
+      const signature = `${income}|${expense}|${actualIncome}|${actualExpense}`;
+      if (cell.dataset.amountSignature === signature) return;
+      cell.dataset.amountSignature = signature;
+      cell.querySelectorAll('.day-amount,.day-status').forEach(item => item.remove());
+      if (income) cell.insertAdjacentHTML('beforeend', `<span class="day-amount income">+${money(income)}</span>`);
+      if (expense) cell.insertAdjacentHTML('beforeend', `<span class="day-amount expense">−${money(expense)}</span>`);
+      if (income || expense) cell.insertAdjacentHTML('beforeend', `<span class="day-status">${actualExpense || actualIncome ? 'факт' : 'план'}</span>`);
+    });
   }
 
   function applyFutureExpenseRule(form) {
@@ -23,7 +43,9 @@
 
   function enhance() {
     document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions);
+    document.querySelectorAll('#plan-operation-form').forEach(applyCategoryOptions);
     document.querySelectorAll('#operation-form').forEach(applyFutureExpenseRule);
+    renderCalendarAmounts();
     const newOperation = document.querySelector('#operation-form');
     if (newOperation && !newOperation.dataset.defaultAccountSet) {
       newOperation.querySelector('select[name="accountId"]').value = 'tbank';
@@ -96,6 +118,21 @@
     if (remove && confirm('Удалить эту операцию?')) { state.transactions = state.transactions.filter(item => item.id !== remove.dataset.deleteTransaction); save(); render(); }
     if (correction) correctionForm();
     if (typeSwitch) setTimeout(() => document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions));
+  });
+  document.addEventListener('change', event => {
+    const select = event.target.closest('select[name="category"]');
+    if (!select || select.value !== '__new_category__') return;
+    const form = select.closest('form');
+    const type = form.querySelector('input[name="type"]')?.value || 'expense';
+    const name = prompt(`Новая категория ${type === 'income' ? 'дохода' : 'расхода'}:`)?.trim();
+    if (!name) { select.selectedIndex = 0; return; }
+    const list = categoriesFor(type);
+    if (!list.includes(name)) list.push(name);
+    state.categories = [...new Set([...state.expenseCategories, ...state.incomeCategories])];
+    save();
+    select.dataset.forType = '';
+    applyCategoryOptions(form);
+    select.value = name;
   });
   document.addEventListener('click', event => {
     const planAdd = event.target.closest('[data-action="add"]');
