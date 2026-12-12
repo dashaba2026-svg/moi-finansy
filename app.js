@@ -16,7 +16,7 @@ const base = {
   transactions:[], plans:[], goals:[], obligations:[]
 };
 let state = load();
-function load(){ try { return {...base,...JSON.parse(localStorage.getItem(KEY))}; } catch { return structuredClone(base); } }
+function load(){ try { const saved=JSON.parse(localStorage.getItem(KEY)) || {}; const expenseCategories=[...new Set([...base.expenseCategories,...(saved.expenseCategories||[])])]; const incomeCategories=[...new Set([...base.incomeCategories,...(saved.incomeCategories||[])])]; return {...base,...saved,expenseCategories,incomeCategories,categories:[...new Set([...expenseCategories,...incomeCategories])]} } catch { return structuredClone(base); } }
 function save(){ localStorage.setItem(KEY,JSON.stringify(state)); }
 function inMonth(date, month=state.month){ return date?.slice(0,7) === month.slice(0,7); }
 function sameDay(date, day){ return date === day; }
