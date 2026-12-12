@@ -48,6 +48,12 @@
     openModal(`<div class="modal-title"><h2>Изменить операцию</h2><button class="close" data-close>×</button></div><form id="edit-transaction-form"><div class="segmented"><button type="button" class="${tx.type === 'expense' ? 'active' : ''}" data-edit-type="expense">Расход</button><button type="button" class="${tx.type === 'income' ? 'income-active' : ''}" data-edit-type="income">Доход</button></div><input class="amount-input" name="amount" inputmode="decimal" value="${tx.amount}" required><input type="hidden" name="type" value="${tx.type}"><div class="form-row"><label>Категория</label><select name="category">${state.categories.map(category => `<option ${category === tx.category ? 'selected' : ''}>${category}</option>`).join('')}</select></div><div class="form-row"><label>Счёт</label><select name="accountId">${state.accounts.map(account => `<option value="${account.id}" ${account.id === tx.accountId ? 'selected' : ''}>${account.name}</option>`).join('')}</select></div><div class="form-row"><label>Дата</label><input name="date" type="date" value="${tx.date}" required></div><div class="form-row"><label>Комментарий</label><textarea name="note">${tx.note || ''}</textarea></div><button class="button primary">Сохранить изменения</button></form>`);
     const form = modalLayer.querySelector('#edit-transaction-form');
     applyCategoryOptions(form);
+    const convert = document.createElement('button');
+    convert.type = 'button';
+    convert.className = 'button subtle';
+    convert.textContent = 'Перенести в план';
+    form.append(convert);
+    convert.onclick = () => { const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; state.plans.push({id:uid(), ...data, amount:value, status:'planned'}); state.transactions = state.transactions.filter(item => item.id !== tx.id); save(); modalLayer.hidden = true; render(); };
     form.querySelectorAll('[data-edit-type]').forEach(button => button.onclick = () => { form.type.value = button.dataset.editType; form.querySelectorAll('[data-edit-type]').forEach(item => item.className = item.dataset.editType === form.type.value ? (form.type.value === 'income' ? 'income-active' : 'active') : ''); });
     form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; Object.assign(tx, data, {amount:value}); save(); modalLayer.hidden = true; render(); };
   }
