@@ -1,4 +1,4 @@
-const CACHE = 'my-finance-v6';
+const CACHE = 'my-finance-v7';
 const ASSETS = ['./','./index.html','./styles.css','./app.js','./app-enhancements.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
