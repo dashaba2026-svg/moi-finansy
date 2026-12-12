@@ -35,6 +35,21 @@
     });
   }
 
+  function sectionRows(title) {
+    const heading = [...document.querySelectorAll('#view .section-title')].find(item => item.firstElementChild?.textContent === title);
+    return heading?.nextElementSibling?.querySelectorAll('.list-row') || [];
+  }
+
+  function addManageButtons(rows, items, type) {
+    [...rows].forEach((row, index) => {
+      if (row.querySelector('.entry-tools') || !items[index]) return;
+      const tools = document.createElement('span');
+      tools.className = 'entry-tools';
+      tools.innerHTML = `<button data-edit-${type}="${items[index].id}">Изм.</button><button class="delete-entry" data-delete-${type}="${items[index].id}">×</button>`;
+      row.append(tools);
+    });
+  }
+
   function applyFutureExpenseRule(form) {
     if (form.dataset.futureExpenseRule) return;
     form.dataset.futureExpenseRule = '1';
@@ -46,6 +61,8 @@
     document.querySelectorAll('#plan-operation-form').forEach(applyCategoryOptions);
     document.querySelectorAll('#operation-form').forEach(applyFutureExpenseRule);
     renderCalendarAmounts();
+    addManageButtons(sectionRows('Финансовые цели'), state.goals, 'goal');
+    addManageButtons(sectionRows('Долги и обязательства'), state.obligations, 'obligation');
     const newOperation = document.querySelector('#operation-form');
     if (newOperation && !newOperation.dataset.defaultAccountSet) {
       newOperation.querySelector('select[name="accountId"]').value = 'tbank';
@@ -93,6 +110,20 @@
     form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const current = updateBalances().find(account => account.id === data.accountId)?.balance || 0; const difference = Number(data.actual) - current; if (!difference) { modalLayer.hidden = true; return; } state.transactions.push({id:uid(), date:today(), type:difference > 0 ? 'income' : 'expense', category:'Корректировка остатка', amount:Math.abs(difference), accountId:data.accountId, note:`Реальный остаток: ${money(Number(data.actual))}`}); save(); modalLayer.hidden = true; render(); };
   }
 
+  function editGoal(id) {
+    const goal = state.goals.find(item => item.id === id);
+    if (!goal) return;
+    openModal(`<div class="modal-title"><h2>Изменить цель</h2><button class="close" data-close>×</button></div><form id="edit-goal-form"><div class="form-row"><label>Название</label><input name="name" value="${goal.name}" required></div><div class="form-row"><label>Сумма цели</label><input name="target" type="number" value="${goal.target}" required></div><div class="form-row"><label>Уже накоплено</label><input name="saved" type="number" value="${goal.saved}" required></div><button class="button primary">Сохранить изменения</button></form>`);
+    modalLayer.querySelector('#edit-goal-form').onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(event.target)); Object.assign(goal, data, {target:Number(data.target), saved:Number(data.saved)}); save(); modalLayer.hidden = true; render(); };
+  }
+
+  function editObligation(id) {
+    const obligation = state.obligations.find(item => item.id === id);
+    if (!obligation) return;
+    openModal(`<div class="modal-title"><h2>Изменить обязательство</h2><button class="close" data-close>×</button></div><form id="edit-obligation-form"><div class="form-row"><label>Название</label><input name="name" value="${obligation.name}" required></div><div class="form-row"><label>Тип</label><select name="kind">${['Рассрочка','Кредит','Долг'].map(kind => `<option ${kind === obligation.kind ? 'selected' : ''}>${kind}</option>`).join('')}</select></div><div class="form-row"><label>Ежемесячный платёж</label><input name="amount" type="number" value="${obligation.amount}" required></div><div class="form-row"><label>Осталось платежей</label><input name="left" type="number" value="${obligation.left}" required></div><button class="button primary">Сохранить изменения</button></form>`);
+    modalLayer.querySelector('#edit-obligation-form').onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(event.target)); Object.assign(obligation, data, {amount:Number(data.amount), left:Number(data.left)}); save(); modalLayer.hidden = true; render(); };
+  }
+
   function openPlanOperation(type = 'expense') {
     const categories = categoriesFor(type);
     openModal(`<div class="modal-title"><h2>Добавить в план</h2><button class="close" data-close>×</button></div><form id="plan-operation-form"><div class="segmented"><button type="button" class="${type === 'expense' ? 'active' : ''}" data-plan-type="expense">Расход</button><button type="button" class="${type === 'income' ? 'income-active' : ''}" data-plan-type="income">Доход</button></div><input class="amount-input" name="amount" inputmode="decimal" placeholder="0 ₽" required><input type="hidden" name="type" value="${type}"><div class="form-row"><label>Категория</label><select name="category">${categories.map(category => `<option>${category}</option>`).join('')}</select></div><div class="form-row"><label>Счёт</label><select name="accountId">${state.accounts.map(account => `<option value="${account.id}" ${account.id === 'tbank' ? 'selected' : ''}>${account.name}</option>`).join('')}</select></div><div class="form-row"><label>Дата</label><input name="date" type="date" value="${state.month}" required></div><div class="form-row"><label>Комментарий</label><textarea name="note" placeholder="Необязательно"></textarea></div><button class="button primary">Сохранить план</button></form>`);
@@ -114,10 +145,18 @@
     const remove = event.target.closest('[data-delete-transaction]');
     const correction = event.target.closest('[data-balance-correction]');
     const typeSwitch = event.target.closest('[data-type], [data-edit-type]');
+    const editGoalButton = event.target.closest('[data-edit-goal]');
+    const deleteGoalButton = event.target.closest('[data-delete-goal]');
+    const editObligationButton = event.target.closest('[data-edit-obligation]');
+    const deleteObligationButton = event.target.closest('[data-delete-obligation]');
     if (edit) editTransaction(edit.dataset.editTransaction);
     if (remove && confirm('Удалить эту операцию?')) { state.transactions = state.transactions.filter(item => item.id !== remove.dataset.deleteTransaction); save(); render(); }
     if (correction) correctionForm();
     if (typeSwitch) setTimeout(() => document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions));
+    if (editGoalButton) editGoal(editGoalButton.dataset.editGoal);
+    if (deleteGoalButton && confirm('Удалить эту финансовую цель?')) { state.goals = state.goals.filter(item => item.id !== deleteGoalButton.dataset.deleteGoal); save(); render(); }
+    if (editObligationButton) editObligation(editObligationButton.dataset.editObligation);
+    if (deleteObligationButton && confirm('Удалить это обязательство?')) { state.obligations = state.obligations.filter(item => item.id !== deleteObligationButton.dataset.deleteObligation); save(); render(); }
   });
   document.addEventListener('change', event => {
     const select = event.target.closest('select[name="category"]');
