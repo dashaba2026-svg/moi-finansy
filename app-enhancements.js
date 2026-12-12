@@ -1,0 +1,53 @@
+(() => {
+  const root = document.querySelector('.app-shell');
+  const byId = id => state.transactions.find(item => item.id === id);
+  const amount = value => Number(String(value).replace(',','.').replace(/[^0-9.]/g,''));
+
+  function enhance() {
+    const rows = [...document.querySelectorAll('#view .operation-row')];
+    const ordered = state.transactions.slice().sort((a,b) => b.date.localeCompare(a.date));
+    rows.forEach((row, index) => {
+      if (row.querySelector('.entry-tools') || !ordered[index]) return;
+      const tools = document.createElement('span');
+      tools.className = 'entry-tools';
+      tools.innerHTML = `<button data-edit-transaction="${ordered[index].id}">Изм.</button><button class="delete-entry" data-delete-transaction="${ordered[index].id}">×</button>`;
+      row.append(tools);
+    });
+    const accounts = document.querySelector('#accounts-form');
+    if (accounts && !accounts.querySelector('[data-balance-correction]')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button subtle correction-button';
+      button.dataset.balanceCorrection = '1';
+      button.textContent = 'Скорректировать остаток';
+      accounts.append(button);
+    }
+  }
+
+  function editTransaction(id) {
+    const tx = byId(id);
+    if (!tx) return;
+    openModal(`<div class="modal-title"><h2>Изменить операцию</h2><button class="close" data-close>×</button></div><form id="edit-transaction-form"><div class="segmented"><button type="button" class="${tx.type === 'expense' ? 'active' : ''}" data-edit-type="expense">Расход</button><button type="button" class="${tx.type === 'income' ? 'income-active' : ''}" data-edit-type="income">Доход</button></div><input class="amount-input" name="amount" inputmode="decimal" value="${tx.amount}" required><input type="hidden" name="type" value="${tx.type}"><div class="form-row"><label>Категория</label><select name="category">${state.categories.map(category => `<option ${category === tx.category ? 'selected' : ''}>${category}</option>`).join('')}</select></div><div class="form-row"><label>Счёт</label><select name="accountId">${state.accounts.map(account => `<option value="${account.id}" ${account.id === tx.accountId ? 'selected' : ''}>${account.name}</option>`).join('')}</select></div><div class="form-row"><label>Дата</label><input name="date" type="date" value="${tx.date}" required></div><div class="form-row"><label>Комментарий</label><textarea name="note">${tx.note || ''}</textarea></div><button class="button primary">Сохранить изменения</button></form>`);
+    const form = modalLayer.querySelector('#edit-transaction-form');
+    form.querySelectorAll('[data-edit-type]').forEach(button => button.onclick = () => { form.type.value = button.dataset.editType; form.querySelectorAll('[data-edit-type]').forEach(item => item.className = item.dataset.editType === form.type.value ? (form.type.value === 'income' ? 'income-active' : 'active') : ''); });
+    form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; Object.assign(tx, data, {amount:value}); save(); modalLayer.hidden = true; render(); };
+  }
+
+  function correctionForm() {
+    openModal(`<div class="modal-title"><h2>Корректировка остатка</h2><button class="close" data-close>×</button></div><form id="correction-form"><p class="inline-note">Укажите реальный остаток — приложение добавит разницу отдельной записью.</p><div class="form-row"><label>Счёт</label><select name="accountId">${updateBalances().map(account => `<option value="${account.id}">${account.name} — сейчас ${money(account.balance)}</option>`).join('')}</select></div><div class="form-row"><label>Реальный остаток</label><input name="actual" type="number" inputmode="decimal" required></div><button class="button primary">Сохранить корректировку</button></form>`);
+    const form = modalLayer.querySelector('#correction-form');
+    form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const current = updateBalances().find(account => account.id === data.accountId)?.balance || 0; const difference = Number(data.actual) - current; if (!difference) { modalLayer.hidden = true; return; } state.transactions.push({id:uid(), date:today(), type:difference > 0 ? 'income' : 'expense', category:'Корректировка остатка', amount:Math.abs(difference), accountId:data.accountId, note:`Реальный остаток: ${money(Number(data.actual))}`}); save(); modalLayer.hidden = true; render(); };
+  }
+
+  document.addEventListener('click', event => {
+    const edit = event.target.closest('[data-edit-transaction]');
+    const remove = event.target.closest('[data-delete-transaction]');
+    const correction = event.target.closest('[data-balance-correction]');
+    if (edit) editTransaction(edit.dataset.editTransaction);
+    if (remove && confirm('Удалить эту операцию?')) { state.transactions = state.transactions.filter(item => item.id !== remove.dataset.deleteTransaction); save(); render(); }
+    if (correction) correctionForm();
+  });
+  new MutationObserver(enhance).observe(root, {childList:true, subtree:true});
+  enhance();
+})();
+
