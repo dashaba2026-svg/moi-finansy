@@ -15,8 +15,15 @@
     select.dataset.forType = type;
   }
 
+  function applyFutureExpenseRule(form) {
+    if (form.dataset.futureExpenseRule) return;
+    form.dataset.futureExpenseRule = '1';
+    form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; const item = {id:uid(), ...data, amount:value}; if (data.type === 'expense' && data.date > today()) state.plans.push({...item, status:'planned'}); else state.transactions.push(item); save(); modalLayer.hidden = true; render(); };
+  }
+
   function enhance() {
     document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions);
+    document.querySelectorAll('#operation-form').forEach(applyFutureExpenseRule);
     const newOperation = document.querySelector('#operation-form');
     if (newOperation && !newOperation.dataset.defaultAccountSet) {
       newOperation.querySelector('select[name="accountId"]').value = 'tbank';
@@ -72,6 +79,14 @@
     form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; state.plans.push({id:uid(), ...data, amount:value, status:'planned'}); save(); modalLayer.hidden = true; render(); };
   }
 
+  function convertDuePlans() {
+    const duePlans = state.plans.filter(plan => plan.status !== 'paid' && plan.date <= today());
+    if (!duePlans.length) return false;
+    duePlans.forEach(plan => { plan.status = 'paid'; state.transactions.push({id:uid(), date:plan.date, type:plan.type, category:plan.category, amount:Number(plan.amount), accountId:plan.accountId, note:plan.note || ''}); });
+    save();
+    return true;
+  }
+
   document.addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-transaction]');
     const remove = event.target.closest('[data-delete-transaction]');
@@ -86,6 +101,8 @@
     const planAdd = event.target.closest('[data-action="add"]');
     if (planAdd && state.tab === 'plan') { event.stopImmediatePropagation(); openPlanOperation(); }
   }, true);
+  window.openPlanOperation = openPlanOperation;
+  if (convertDuePlans()) render();
   new MutationObserver(enhance).observe(document.body, {childList:true, subtree:true});
   enhance();
 })();
