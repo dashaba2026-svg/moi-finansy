@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fffaf2">
+  <meta name="description" content="Личный финансовый план">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Мои финансы</title>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-header" id="app-header"></header>
+    <section id="view" class="view" aria-live="polite"></section>
+    <nav class="bottom-nav" aria-label="Основное меню">
+      <button data-tab="home" class="active"><span>⌂</span>Главная</button>
+      <button data-tab="operations"><span>≡</span>Операции</button>
+      <button data-tab="plan"><span>▦</span>План</button>
+      <button data-tab="analytics"><span>⌁</span>Аналитика</button>
+      <button data-tab="more"><span>•••</span>Ещё</button>
+    </nav>
+  </main>
+  <div class="modal-layer" id="modal-layer" hidden></div>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
