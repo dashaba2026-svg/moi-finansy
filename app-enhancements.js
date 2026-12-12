@@ -58,6 +58,14 @@
     form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const current = updateBalances().find(account => account.id === data.accountId)?.balance || 0; const difference = Number(data.actual) - current; if (!difference) { modalLayer.hidden = true; return; } state.transactions.push({id:uid(), date:today(), type:difference > 0 ? 'income' : 'expense', category:'Корректировка остатка', amount:Math.abs(difference), accountId:data.accountId, note:`Реальный остаток: ${money(Number(data.actual))}`}); save(); modalLayer.hidden = true; render(); };
   }
 
+  function openPlanOperation(type = 'expense') {
+    const categories = categoriesFor(type);
+    openModal(`<div class="modal-title"><h2>Добавить в план</h2><button class="close" data-close>×</button></div><form id="plan-operation-form"><div class="segmented"><button type="button" class="${type === 'expense' ? 'active' : ''}" data-plan-type="expense">Расход</button><button type="button" class="${type === 'income' ? 'income-active' : ''}" data-plan-type="income">Доход</button></div><input class="amount-input" name="amount" inputmode="decimal" placeholder="0 ₽" required><input type="hidden" name="type" value="${type}"><div class="form-row"><label>Категория</label><select name="category">${categories.map(category => `<option>${category}</option>`).join('')}</select></div><div class="form-row"><label>Счёт</label><select name="accountId">${state.accounts.map(account => `<option value="${account.id}" ${account.id === 'tbank' ? 'selected' : ''}>${account.name}</option>`).join('')}</select></div><div class="form-row"><label>Дата</label><input name="date" type="date" value="${state.month}" required></div><div class="form-row"><label>Комментарий</label><textarea name="note" placeholder="Необязательно"></textarea></div><button class="button primary">Сохранить план</button></form>`);
+    const form = modalLayer.querySelector('#plan-operation-form');
+    form.querySelectorAll('[data-plan-type]').forEach(button => button.onclick = () => openPlanOperation(button.dataset.planType));
+    form.onsubmit = event => { event.preventDefault(); const data = Object.fromEntries(new FormData(form)); const value = amount(data.amount); if (!value) return; state.plans.push({id:uid(), ...data, amount:value, status:'planned'}); save(); modalLayer.hidden = true; render(); };
+  }
+
   document.addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-transaction]');
     const remove = event.target.closest('[data-delete-transaction]');
@@ -68,6 +76,10 @@
     if (correction) correctionForm();
     if (typeSwitch) setTimeout(() => document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions));
   });
+  document.addEventListener('click', event => {
+    const planAdd = event.target.closest('[data-action="add"]');
+    if (planAdd && state.tab === 'plan') { event.stopImmediatePropagation(); openPlanOperation(); }
+  }, true);
   new MutationObserver(enhance).observe(document.body, {childList:true, subtree:true});
   enhance();
 })();
