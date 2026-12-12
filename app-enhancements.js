@@ -63,7 +63,7 @@
     if (correction) correctionForm();
     if (typeSwitch) setTimeout(() => document.querySelectorAll('#operation-form, #edit-transaction-form').forEach(applyCategoryOptions));
   });
-  new MutationObserver(enhance).observe(root, {childList:true, subtree:true});
+  new MutationObserver(enhance).observe(document.body, {childList:true, subtree:true});
   enhance();
 })();
 
