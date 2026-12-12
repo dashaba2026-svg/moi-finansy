@@ -35,6 +35,39 @@
     });
   }
 
+  function renderRemainingPlanTotal() {
+    const header = document.querySelector('#view .week-load .section-title');
+    const label = header?.querySelector('.muted');
+    if (!label) return;
+    const total = sum(state.plans, plan => inMonth(plan.date) && plan.type === 'expense' && plan.status !== 'paid');
+    const signature = `${state.month}|${total}`;
+    if (label.dataset.planTotalSignature === signature) return;
+    label.dataset.planTotalSignature = signature;
+    label.classList.add('plan-total-label');
+    label.innerHTML = `<strong>${money(total)}</strong><span>план расходов</span>`;
+  }
+
+  function enhanceIncomeAnalytics() {
+    if (state.tab !== 'analytics') return;
+    const incomeMetric = document.querySelector('#view .summary-grid .metric:first-child');
+    if (!incomeMetric) return;
+    incomeMetric.dataset.incomeBreakdown = '1';
+    incomeMetric.classList.add('income-analytics-trigger');
+  }
+
+  function toggleIncomeAnalytics() {
+    const existing = document.querySelector('#income-breakdown');
+    if (existing) { existing.remove(); return; }
+    const totals = {};
+    state.transactions.filter(item => inMonth(item.date) && item.type === 'income').forEach(item => { totals[item.category] = (totals[item.category] || 0) + Number(item.amount); });
+    const rows = Object.entries(totals).sort((a,b) => b[1] - a[1]);
+    const card = document.createElement('section');
+    card.id = 'income-breakdown';
+    card.className = 'card income-breakdown';
+    card.innerHTML = `<div class="section-title"><span>Доходы по категориям</span><span class="muted">${monthLabel(state.month)}</span></div>${rows.length ? rows.map(([name,value]) => `<div class="list-row"><span>${name}</span><strong class="income">${money(value)}</strong></div>`).join('') : '<div class="empty">Доходов за этот месяц пока нет</div>'}`;
+    document.querySelector('#view .summary-grid')?.insertAdjacentElement('afterend', card);
+  }
+
   function sectionRows(title) {
     const heading = [...document.querySelectorAll('#view .section-title')].find(item => item.firstElementChild?.textContent === title);
     return heading?.nextElementSibling?.querySelectorAll('.list-row') || [];
@@ -61,6 +94,8 @@
     document.querySelectorAll('#plan-operation-form').forEach(applyCategoryOptions);
     document.querySelectorAll('#operation-form').forEach(applyFutureExpenseRule);
     renderCalendarAmounts();
+    renderRemainingPlanTotal();
+    enhanceIncomeAnalytics();
     addManageButtons(sectionRows('Финансовые цели'), state.goals, 'goal');
     addManageButtons(sectionRows('Долги и обязательства'), state.obligations, 'obligation');
     const newOperation = document.querySelector('#operation-form');
@@ -149,6 +184,7 @@
     const deleteGoalButton = event.target.closest('[data-delete-goal]');
     const editObligationButton = event.target.closest('[data-edit-obligation]');
     const deleteObligationButton = event.target.closest('[data-delete-obligation]');
+    const incomeAnalytics = event.target.closest('[data-income-breakdown]');
     if (edit) editTransaction(edit.dataset.editTransaction);
     if (remove && confirm('Удалить эту операцию?')) { state.transactions = state.transactions.filter(item => item.id !== remove.dataset.deleteTransaction); save(); render(); }
     if (correction) correctionForm();
@@ -157,6 +193,7 @@
     if (deleteGoalButton && confirm('Удалить эту финансовую цель?')) { state.goals = state.goals.filter(item => item.id !== deleteGoalButton.dataset.deleteGoal); save(); render(); }
     if (editObligationButton) editObligation(editObligationButton.dataset.editObligation);
     if (deleteObligationButton && confirm('Удалить это обязательство?')) { state.obligations = state.obligations.filter(item => item.id !== deleteObligationButton.dataset.deleteObligation); save(); render(); }
+    if (incomeAnalytics) toggleIncomeAnalytics();
   });
   document.addEventListener('change', event => {
     const select = event.target.closest('select[name="category"]');
