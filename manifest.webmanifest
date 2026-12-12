@@ -1,10 +1,13 @@
 {
   "name": "Мои финансы",
   "short_name": "Финансы",
-  "start_url": "./",
+  "start_url": "./?installed=1",
   "display": "standalone",
   "background_color": "#fffaf2",
   "theme_color": "#fffaf2",
-  "lang": "ru"
+  "lang": "ru",
+  "icons": [
+    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
 }
 
